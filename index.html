@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2e59">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Container soi chiếu">
+  <title>Quản lý Container Soi chiếu V1.0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="wrap">
+      <h1>QUẢN LÝ CONTAINER SOI CHIẾU</h1>
+      <p class="sub">Phiên bản V1.0 · Dữ liệu giả lập · Lưu trên trình duyệt</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Thống kê -->
+    <section aria-labelledby="hStats" class="panel">
+      <h2 id="hStats">Thống kê</h2>
+      <div id="stats" class="stats"></div>
+      <details class="by-location">
+        <summary>Theo địa điểm soi chiếu</summary>
+        <ul id="statsLocation"></ul>
+      </details>
+    </section>
+
+    <!-- Thao tác -->
+    <section class="panel toolbar" aria-label="Thao tác">
+      <button type="button" id="btnAdd" class="btn primary">+ Thêm mới</button>
+      <button type="button" id="btnImport" class="btn">Nhập CSV/TSV</button>
+      <button type="button" id="btnExport" class="btn">Xuất CSV (Excel)</button>
+      <button type="button" id="btnReset" class="btn ghost">Khôi phục dữ liệu mẫu</button>
+    </section>
+
+    <!-- Tra cứu & lọc -->
+    <section class="panel" aria-labelledby="hFilter">
+      <h2 id="hFilter">Tra cứu &amp; lọc</h2>
+      <div class="filters">
+        <label class="f-search">Tìm số container / vận đơn / tờ khai
+          <input type="search" id="q" placeholder="Nhập để tìm (không phân biệt hoa/thường)" autocomplete="off" autocapitalize="characters">
+        </label>
+        <label>Từ ngày <input type="date" id="fFrom"></label>
+        <label>Đến ngày <input type="date" id="fTo"></label>
+        <label>Địa điểm <select id="fLocation"></select></label>
+        <label>Trạng thái <select id="fStatus"></select></label>
+        <label class="check"><input type="checkbox" id="fDup"> Chỉ hiện bản ghi trùng</label>
+        <button type="button" id="btnClearFilter" class="btn ghost">Xóa bộ lọc</button>
+      </div>
+      <p id="resultCount" class="muted" aria-live="polite"></p>
+    </section>
+
+    <!-- Bảng dữ liệu -->
+    <section class="panel table-panel" aria-label="Danh sách container">
+      <div class="table-scroll">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>STT</th><th>Số container</th><th>Số vận đơn</th><th>Số tờ khai</th>
+              <th>Tên doanh nghiệp</th><th>Ngày soi</th><th>Địa điểm</th>
+              <th>Trạng thái</th><th>Kết quả</th><th>Ghi chú</th><th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    Ứng dụng học tập Vibe Coding · Không dùng dữ liệu nghiệp vụ thực tế
+  </footer>
+
+  <!-- Hộp thoại Thêm / Sửa -->
+  <div class="modal" id="formModal" hidden role="dialog" aria-modal="true" aria-labelledby="formTitle">
+    <form id="recordForm" class="modal-box" novalidate>
+      <h2 id="formTitle">Thêm bản ghi mới</h2>
+      <div class="form-grid">
+        <label>Số container *
+          <input name="soContainer" maxlength="15" placeholder="ABCU1234567" autocapitalize="characters" autocomplete="off">
+          <span class="err" data-for="soContainer"></span>
+        </label>
+        <label>Số vận đơn *
+          <input name="soVanDon" maxlength="30" placeholder="DEMO240001" autocapitalize="characters" autocomplete="off">
+          <span class="err" data-for="soVanDon"></span>
+        </label>
+        <label>Số tờ khai * (12 số)
+          <input name="soToKhai" maxlength="14" inputmode="numeric" placeholder="100000000001" autocomplete="off">
+          <span class="err" data-for="soToKhai"></span>
+        </label>
+        <label>Tên doanh nghiệp *
+          <input name="tenDoanhNghiep" maxlength="200" autocomplete="off">
+          <span class="err" data-for="tenDoanhNghiep"></span>
+        </label>
+        <label>Ngày lựa chọn soi chiếu *
+          <input name="ngaySoi" type="date">
+          <span class="err" data-for="ngaySoi"></span>
+        </label>
+        <label>Địa điểm soi chiếu *
+          <select name="diaDiem"></select>
+          <span class="err" data-for="diaDiem"></span>
+        </label>
+        <label>Trạng thái soi chiếu *
+          <select name="trangThai"></select>
+          <span class="err" data-for="trangThai"></span>
+        </label>
+        <label>Kết quả soi chiếu *
+          <select name="ketQua"></select>
+          <span class="err" data-for="ketQua"></span>
+        </label>
+        <label class="full">Ghi chú
+          <textarea name="ghiChu" rows="2" maxlength="500"></textarea>
+          <span class="err" data-for="ghiChu"></span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="formCancel" class="btn ghost">Hủy</button>
+        <button type="submit" id="formSave" class="btn primary">Lưu</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Hộp thoại Nhập CSV/TSV -->
+  <div class="modal" id="importModal" hidden role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="modal-box">
+      <h2 id="importTitle">Nhập dữ liệu CSV / TSV</h2>
+      <p class="muted">Chọn tệp .csv / .tsv / .txt (UTF-8) hoặc dán nội dung copy từ Excel. Dòng đầu là tiêu đề cột.
+        Cột bắt buộc: Số container, Số vận đơn, Số tờ khai, Tên doanh nghiệp, Ngày lựa chọn soi chiếu, Địa điểm soi chiếu, Trạng thái soi chiếu.</p>
+      <input type="file" id="importFile" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain">
+      <textarea id="importText" rows="7" placeholder="Dán dữ liệu vào đây..."></textarea>
+      <div id="importResult" aria-live="polite"></div>
+      <div class="modal-actions">
+        <button type="button" id="btnTemplate" class="btn ghost">Điền mẫu</button>
+        <button type="button" id="importCancel" class="btn ghost">Đóng</button>
+        <button type="button" id="importRun" class="btn primary">Nhập dữ liệu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hộp thoại Xác nhận -->
+  <div class="modal" id="confirmModal" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirmMsg">
+    <div class="modal-box small">
+      <p id="confirmMsg"></p>
+      <div class="modal-actions">
+        <button type="button" id="confirmCancel" class="btn ghost">Hủy</button>
+        <button type="button" id="confirmOk" class="btn danger">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

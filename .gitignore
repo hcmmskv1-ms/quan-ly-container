@@ -1,0 +1,24 @@
+# Bí mật – không bao giờ đưa lên GitHub
+.env
+.env.*
+*.key
+*.pem
+secrets/
+
+# Thư viện cài để chạy kiểm thử
+node_modules/
+package-lock.json
+
+# Kết quả kiểm thử / ảnh chụp
+test-results/
+playwright-report/
+*.png
+
+# Tệp dữ liệu xuất ra (có thể chứa dữ liệu thật)
+container-soi-chieu-*.csv
+
+# Hệ điều hành / trình soạn thảo
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
