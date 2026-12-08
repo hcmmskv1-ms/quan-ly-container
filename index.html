@@ -26,6 +26,10 @@
         <summary>Theo địa điểm soi chiếu</summary>
         <ul id="statsLocation"></ul>
       </details>
+      <details class="by-location">
+        <summary>Theo đơn vị lựa chọn</summary>
+        <ul id="statsUnit"></ul>
+      </details>
     </section>
 
     <!-- Thao tác -->
@@ -45,6 +49,7 @@
         </label>
         <label>Từ ngày <input type="date" id="fFrom"></label>
         <label>Đến ngày <input type="date" id="fTo"></label>
+        <label>Đơn vị lựa chọn <select id="fUnit"></select></label>
         <label>Địa điểm <select id="fLocation"></select></label>
         <label>Trạng thái <select id="fStatus"></select></label>
         <label class="check"><input type="checkbox" id="fDup"> Chỉ hiện bản ghi trùng</label>
@@ -59,7 +64,7 @@
         <table class="data">
           <thead>
             <tr>
-              <th>STT</th><th>Số container</th><th>Số Seal</th><th>Ngày soi</th>
+              <th>STT</th><th>Số container</th><th>Số Seal</th><th>Ngày soi</th><th>Đơn vị lựa chọn</th>
               <th>Địa điểm</th><th>Trạng thái</th><th>Tên hàng</th>
               <th>Ghi chú</th><th>Thao tác</th>
             </tr>
@@ -91,6 +96,11 @@
           <input name="ngaySoi" type="date">
           <span class="err" data-for="ngaySoi"></span>
         </label>
+        <label>Đơn vị lựa chọn
+          <input name="donViLuaChon" maxlength="100" list="dlDonVi" placeholder="Gõ hoặc chọn từ gợi ý" autocomplete="off">
+          <datalist id="dlDonVi"></datalist>
+          <span class="err" data-for="donViLuaChon"></span>
+        </label>
         <label>Địa điểm soi chiếu *
           <select name="diaDiem"></select>
           <span class="err" data-for="diaDiem"></span>
@@ -120,7 +130,7 @@
     <div class="modal-box">
       <h2 id="importTitle">Nhập dữ liệu CSV / TSV</h2>
       <p class="muted">Chọn tệp .csv / .tsv / .txt (UTF-8) hoặc dán nội dung copy từ Excel. Dòng đầu là tiêu đề cột.
-        Cột bắt buộc: Số container, Số Seal, Ngày lựa chọn soi chiếu, Địa điểm soi chiếu, Trạng thái soi chiếu, Tên hàng. Cột Ghi chú có thể bỏ trống.</p>
+        Cột bắt buộc: Số container, Số Seal, Ngày lựa chọn soi chiếu, Địa điểm soi chiếu, Trạng thái soi chiếu, Tên hàng. Cột Đơn vị lựa chọn và Ghi chú có thể bỏ trống.</p>
       <input type="file" id="importFile" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain">
       <textarea id="importText" rows="7" placeholder="Dán dữ liệu vào đây..."></textarea>
       <div id="importResult" aria-live="polite"></div>

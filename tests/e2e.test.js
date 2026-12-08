@@ -49,10 +49,10 @@ async function desktopSuite(browser) {
   await page.goto(URL);
   await page.waitForSelector('#tbody tr');
 
-  await step('Tải 20 bản ghi mẫu, đúng 9 cột và thống kê ban đầu', async () => {
+  await step('Tải 20 bản ghi mẫu, đúng 10 cột và thống kê ban đầu', async () => {
     assert.equal(await rows(page), 20);
     assert.deepEqual(await page.locator('table.data th').allInnerTexts(),
-      ['STT', 'Số container', 'Số Seal', 'Ngày soi', 'Địa điểm', 'Trạng thái', 'Tên hàng', 'Ghi chú', 'Thao tác']);
+      ['STT', 'Số container', 'Số Seal', 'Ngày soi', 'Đơn vị lựa chọn', 'Địa điểm', 'Trạng thái', 'Tên hàng', 'Ghi chú', 'Thao tác']);
     assert.equal(await stat(page, 'total'), 20);
     assert.equal(await stat(page, 'wait'), 7);
     assert.equal(await stat(page, 'doing'), 7);
@@ -61,6 +61,7 @@ async function desktopSuite(browser) {
     assert.equal(await page.locator('#tbody tr.dup').count(), 2);
     assert.equal(await page.locator('[data-stat="incomplete"]').count(), 0);
     assert.deepEqual(await page.locator('#statsLocation b').allTextContents(), ['7', '7', '6']);
+    assert.deepEqual(await page.locator('#statsUnit b').allTextContents(), ['5', '5', '10']);
   });
 
   await step('Tra cứu container / Seal / tên hàng, không phân biệt hoa thường, dấu', async () => {
@@ -92,6 +93,11 @@ async function desktopSuite(browser) {
     const texts = await page.locator('#tbody td[data-label="Trạng thái"]').allInnerTexts();
     assert.ok(texts.every((t) => t === 'Đã soi') && n === texts.length);
     await page.click('#btnClearFilter');
+    await page.selectOption('#fUnit', 'Đội Kiểm soát');
+    assert.equal(await rows(page), 5);
+    assert.ok((await page.locator('#tbody td[data-label="Đơn vị lựa chọn"]').allInnerTexts()).every((t) => t === 'Đội Kiểm soát'));
+    await page.click('#btnClearFilter');
+    assert.equal(await page.inputValue('#fUnit'), '');
     await page.check('#fDup');
     assert.equal(await rows(page), 2);
     await page.click('#btnClearFilter');
@@ -108,7 +114,9 @@ async function desktopSuite(browser) {
   });
 
   await step('Thêm mới hợp lệ → tăng thống kê', async () => {
-    await fillForm(page, { soContainer: 'newu7777777', soSeal: 'sl777', ngaySoi: '2026-11-20',
+    assert.deepEqual(await page.locator('#dlDonVi option').evaluateAll((o) => o.map((x) => x.value)),
+      ['Bộ phận Giám sát', 'Đội Kiểm soát', 'Phòng Quản lý rủi ro']);
+    await fillForm(page, { soContainer: 'newu7777777', soSeal: 'sl777', ngaySoi: '2026-11-20', donViLuaChon: 'Tổ Soi chiếu mới',
       diaDiem: 'Cảng SP-ITC', trangThai: 'Đang soi', tenHang: 'Máy in văn phòng' });
     await page.click('#formSave');
     await page.waitForSelector('#formModal', { state: 'hidden' });
@@ -118,6 +126,10 @@ async function desktopSuite(browser) {
     assert.equal(await rows(page), 1);
     assert.equal(await page.locator('#tbody td[data-label="Số Seal"]').innerText(), 'SL777');
     assert.equal(await page.locator('#tbody td[data-label="Ngày soi"]').innerText(), '20/11/2026');
+    assert.equal(await page.locator('#tbody td[data-label="Đơn vị lựa chọn"]').innerText(), 'Tổ Soi chiếu mới');
+    // Đơn vị mới tự xuất hiện trong bộ lọc và thống kê
+    assert.ok((await page.locator('#fUnit option').allInnerTexts()).includes('Tổ Soi chiếu mới'));
+    assert.ok((await page.locator('#statsUnit span').allTextContents()).includes('Tổ Soi chiếu mới'));
     await page.fill('#q', '');
   });
 
@@ -203,7 +215,7 @@ async function desktopSuite(browser) {
     const csv = 'Số container,Số Seal,Ngày lựa chọn soi chiếu,Địa điểm soi chiếu,Trạng thái soi chiếu,Tên hàng,Ghi chú\r\n' +
       'FILU2222222,SL2222,21/11/2026,ĐKTT Giang Nam,Đã soi,"Vải, sợi các loại",từ tệp\r\n';
     await page.click('#btnImport');
-    await page.setInputFiles('#importFile', { name: 'thu.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿' + csv) });
+    await page.setInputFiles('#importFile', { name: 'thu.csv', mimeType: 'text/csv', buffer: Buffer.from('\ufeff' + csv) });
     await page.waitForFunction(() => document.querySelector('#importText').value.includes('FILU'));
     await page.click('#importRun');
     await page.click('#confirmOk');
@@ -223,7 +235,7 @@ async function desktopSuite(browser) {
     assert.deepEqual([...buf.slice(0, 3)], [0xef, 0xbb, 0xbf], 'UTF-8 BOM');
     const text = buf.toString('utf8');
     assert.equal(text.trim().split('\r\n').length, n + 1);
-    assert.ok(text.startsWith('﻿STT,Số container,Số Seal,Ngày lựa chọn soi chiếu,Địa điểm soi chiếu,Trạng thái soi chiếu,Tên hàng,Ghi chú'));
+    assert.ok(text.startsWith('\ufeffSTT,Số container,Số Seal,Ngày lựa chọn soi chiếu,Đơn vị lựa chọn,Địa điểm soi chiếu,Trạng thái soi chiếu,Tên hàng,Ghi chú'));
     // Nhập lại chính tệp vừa xuất → toàn bộ bị bỏ qua vì trùng
     await page.click('#btnClearFilter');
     await page.click('#btnImport');
