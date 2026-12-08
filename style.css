@@ -1,4 +1,4 @@
-/* ===== QUẢN LÝ CONTAINER SOI CHIẾU – Giao diện xanh đậm & trắng ===== */
+/* ===== TRA CỨU CONTAINER SOI CHIẾU V2.0 – Giao diện xanh đậm & trắng ===== */
 :root {
   --navy: #0b2e59;
   --navy-2: #134080;
@@ -155,10 +155,7 @@ table.data tr.empty td { text-align: center; color: var(--muted); padding: 24px;
 .st-wait { background: #eceff3; color: #37474f; }
 .st-doing { background: #e3f0ff; color: var(--navy-2); }
 .st-done { background: var(--navy); color: var(--white); }
-.rs-none { background: #eceff3; color: var(--muted); }
-.rs-ok { background: var(--ok-bg); color: var(--ok); }
-.rs-warn { background: var(--warn-bg); color: var(--warn); }
-.rs-bad { background: var(--danger-bg); color: var(--danger); }
+.missing { color: var(--warn); font-style: italic; font-size: .85rem; }
 .badge-dup { background: var(--danger); color: var(--white); font-size: .7rem; padding: 1px 6px; border-radius: 4px; margin-left: 4px; font-family: sans-serif; }
 
 /* Hộp thoại */

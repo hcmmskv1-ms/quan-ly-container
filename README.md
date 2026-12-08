@@ -1,33 +1,43 @@
-# QUẢN LÝ CONTAINER SOI CHIẾU – V1.0
+# TRA CỨU CONTAINER SOI CHIẾU – V2.0
 
-Ứng dụng web nhỏ để học **Vibe Coding**: quản lý danh sách container được lựa chọn soi chiếu.
+Ứng dụng web nhỏ để học **Vibe Coding**: tra cứu và quản lý danh sách container được lựa chọn soi chiếu.
 Viết bằng **HTML + CSS + JavaScript thuần**, không cần máy chủ cơ sở dữ liệu, chạy được trên **iPhone** và **máy tính**.
 
-> ⚠️ Toàn bộ dữ liệu trong ứng dụng là **dữ liệu giả lập**. Không nhập dữ liệu nghiệp vụ thực tế hay thông tin cá nhân.
+> ⚠️ Toàn bộ dữ liệu mẫu là **dữ liệu giả lập**. Không đưa dữ liệu nghiệp vụ thực tế lên GitHub.
+
+## Cấu trúc dữ liệu
+
+| # | Cột | Bắt buộc | Quy tắc |
+|---|---|---|---|
+| 1 | STT | – | Tự đánh số |
+| 2 | Số container | ✅ | 4 chữ cái + 7 chữ số (vd `ABCU1234567`), tự viết hoa, bỏ khoảng trắng |
+| 3 | Số Seal | ✅ | 4–20 ký tự gồm chữ, số, `-`, `/`; tự viết hoa |
+| 4 | Ngày lựa chọn soi chiếu | ✅ | `DD/MM/YYYY` hoặc `YYYY-MM-DD`, phải là ngày có thật |
+| 5 | Địa điểm soi chiếu | ✅ | Cảng Cát Lái · ĐKTT Giang Nam · Cảng SP-ITC (gõ không dấu cũng nhận) |
+| 6 | Trạng thái soi chiếu | ✅ | Chờ soi · Đang soi · Đã soi |
+| 7 | Tên hàng | ✅ | 2–300 ký tự |
+| 8 | Ghi chú | – | Tối đa 500 ký tự |
 
 ## Chức năng
 
 | Chức năng | Mô tả |
 |---|---|
-| Dữ liệu mẫu | 20 bản ghi giả lập (`data.json`), có sẵn 1 cặp trùng số container để thử chức năng phát hiện trùng |
-| Tra cứu | Tìm theo số container, số vận đơn, số tờ khai – không phân biệt chữ hoa/thường |
+| Tra cứu | Tìm theo số container, số Seal, tên hàng – không phân biệt chữ hoa/thường, có dấu/không dấu |
 | Lọc | Theo khoảng ngày, địa điểm, trạng thái; chỉ hiện bản ghi trùng |
-| Thêm / Sửa / Xóa | Form có kiểm tra dữ liệu; xóa luôn hỏi xác nhận |
-| Phát hiện trùng lặp | Trùng số container → tô đỏ + hỏi xác nhận khi lưu; trùng cả container **và** tờ khai → chặn không cho lưu |
-| Thống kê tự động | Tổng số, theo trạng thái, theo kết quả, theo địa điểm, số bản ghi trùng |
-| Nhập CSV / TSV | Chọn tệp hoặc dán trực tiếp nội dung copy từ Excel; tự nhận dấu phân cách (Tab, `,`, `;`); báo lỗi từng dòng |
-| Xuất CSV | UTF-8 có BOM để Excel hiển thị đúng tiếng Việt; số tờ khai giữ nguyên 12 chữ số; xuất theo bộ lọc đang chọn |
-| Lưu trữ | `localStorage` của trình duyệt – dữ liệu còn nguyên sau khi tải lại trang |
+| Thêm / Sửa / Xóa | Form có kiểm tra dữ liệu, báo lỗi từng ô |
+| Phát hiện trùng lặp | Trùng số container → tô đỏ, nhãn "Trùng", hỏi xác nhận khi lưu. Trùng cả container **và** Seal → chặn không cho lưu |
+| Thống kê tự động | Tổng số, chọn soi hôm nay, theo trạng thái, theo địa điểm, số bản ghi trùng, số bản ghi cần bổ sung |
+| Nhập CSV / TSV | Chọn tệp hoặc dán nội dung copy từ Excel; tự nhận dấu phân cách (Tab, `,`, `;`); cột có thể đảo thứ tự; báo lỗi từng dòng; bỏ qua dòng trùng |
+| Xuất CSV | UTF-8 có BOM để Excel hiển thị đúng tiếng Việt; Seal toàn số giữ số 0 đầu; xuất theo bộ lọc đang chọn |
+| Xác nhận | Hỏi lại trước khi: xóa, lưu container trùng, nhập dữ liệu, khôi phục dữ liệu mẫu |
+| Lưu trữ | `localStorage` của trình duyệt (khóa `qlcs_v2_records`) – còn nguyên sau khi tải lại trang |
+| Dữ liệu mẫu | 20 bản ghi giả lập (`data.json`), có sẵn 1 cặp trùng số container |
 
-### Quy tắc kiểm tra dữ liệu
-- **Số container**: 4 chữ cái + 7 chữ số (vd `ABCU1234567`), tự viết hoa, bỏ khoảng trắng.
-- **Số vận đơn**: 4–30 ký tự gồm chữ, số, `-`, `/`.
-- **Số tờ khai**: đúng 12 chữ số.
-- **Tên doanh nghiệp**: 2–200 ký tự.
-- **Ngày**: `DD/MM/YYYY` hoặc `YYYY-MM-DD`, phải là ngày có thật.
-- **Địa điểm / Trạng thái / Kết quả**: phải thuộc danh sách cho phép.
-- Chỉ ghi **kết quả** khi trạng thái là **"Đã soi"**; "Đã soi" thì bắt buộc có kết quả.
-- **Ghi chú**: tối đa 500 ký tự.
+### Nâng cấp từ V1.0
+Lần đầu mở V2.0, nếu trình duyệt còn dữ liệu V1.0, ứng dụng tự chuyển sang:
+- Giữ số container, ngày, trạng thái, ghi chú.
+- Số vận đơn, tờ khai, doanh nghiệp, kết quả cũ được ghi vào cuối **Ghi chú** dạng `[V1: VĐ …; TK …; DN …; KQ …]`.
+- Số Seal, Tên hàng, Địa điểm để trống → hiện "— cần bổ sung" và thẻ thống kê **Cần bổ sung thông tin**. Bấm **Sửa** để điền.
 
 ## Cách chạy
 
@@ -43,14 +53,14 @@ python3 -m http.server 8000
 
 ## Định dạng tệp nhập
 
-Dòng đầu là tiêu đề cột (có dấu hoặc không dấu đều được):
+Dòng đầu là tiêu đề cột (có dấu hoặc không dấu, thứ tự tùy ý):
 
 ```
-Số container	Số vận đơn	Số tờ khai	Tên doanh nghiệp	Ngày lựa chọn soi chiếu	Địa điểm soi chiếu	Trạng thái soi chiếu	Kết quả soi chiếu	Ghi chú
-TSTU7654321	DEMO999001	109876543210	Công ty TNHH Mẫu Nhập	15/11/2026	Điểm soi chiếu số 1	Chờ soi	Chưa có kết quả	Dòng mẫu
+Số container	Số Seal	Ngày lựa chọn soi chiếu	Địa điểm soi chiếu	Trạng thái soi chiếu	Tên hàng	Ghi chú
+TSTU7654321	SL999001	15/11/2026	Cảng Cát Lái	Chờ soi	Hàng mẫu nhập thử	Dòng mẫu
 ```
 
-Cột "Kết quả soi chiếu" và "Ghi chú" có thể bỏ trống. Tệp do chính ứng dụng xuất ra có thể nhập lại.
+Cột "Ghi chú" có thể bỏ trống. Tệp do chính ứng dụng xuất ra có thể nhập lại.
 
 ## Cấu trúc thư mục
 
@@ -58,7 +68,7 @@ Cột "Kết quả soi chiếu" và "Ghi chú" có thể bỏ trống. Tệp do 
 index.html        Giao diện
 style.css         Màu xanh đậm/trắng, responsive (iPhone: bảng chuyển thành thẻ)
 app.js            Phần CORE (xử lý dữ liệu thuần) + phần UI
-data.json         20 bản ghi giả lập
+data.json         20 bản ghi giả lập (khớp Core.generateSampleData(20))
 tests/            Kiểm thử tự động
 CLAUDE.md         Hướng dẫn cho trợ lý AI khi làm việc với dự án
 ```
@@ -72,9 +82,10 @@ node --test tests/unit.test.js
 # Kiểm thử giao diện trên Chromium – máy tính và iPhone 13 giả lập (cần Playwright)
 npm install --no-save playwright && npx playwright install chromium
 node tests/e2e.test.js
+# Nếu đã có sẵn Chromium ở chỗ khác: CHROMIUM_PATH=/duong/dan/chrome node tests/e2e.test.js
 ```
 
-## Hạn chế của V1.0
+## Hạn chế của V2.0
 - Dữ liệu chỉ lưu trong trình duyệt đang dùng: không đồng bộ giữa iPhone và máy tính, mất khi xóa dữ liệu duyệt web. Hãy **Xuất CSV** để sao lưu.
 - Chưa có đăng nhập, phân quyền, lịch sử chỉnh sửa.
 - Chưa đọc trực tiếp tệp `.xlsx` (hãy lưu thành CSV hoặc copy-dán từ Excel).
