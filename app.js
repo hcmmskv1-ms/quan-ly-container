@@ -1,5 +1,5 @@
 /* =========================================================
- * QUẢN LÝ CONTAINER SOI CHIẾU – V1.0
+ * TRA CỨU CONTAINER SOI CHIẾU – V2.0
  * JavaScript thuần, không thư viện ngoài.
  * Phần 1: CORE – các hàm xử lý dữ liệu thuần (kiểm thử được bằng Node).
  * Phần 2: UI   – gắn giao diện, chỉ chạy trong trình duyệt.
@@ -8,29 +8,23 @@
 
 /* ---------------- PHẦN 1: CORE ---------------- */
 const Core = (function () {
-  const STORAGE_KEY = 'qlcs_v1_records';
+  const STORAGE_KEY = 'qlcs_v2_records';
+  const LEGACY_KEY = 'qlcs_v1_records'; // dữ liệu của bản V1.0 (chỉ đọc để chuyển sang V2)
 
-  const LOCATIONS = [
-    'Điểm soi chiếu số 1',
-    'Điểm soi chiếu số 2',
-    'Điểm soi chiếu số 3',
-    'Điểm soi chiếu lưu động'
-  ];
+  const LOCATIONS = ['Cảng Cát Lái', 'ĐKTT Giang Nam', 'Cảng SP-ITC'];
   const STATUSES = ['Chờ soi', 'Đang soi', 'Đã soi'];
-  const RESULTS = ['Chưa có kết quả', 'Bình thường', 'Nghi vấn', 'Cần kiểm tra thực tế'];
 
-  // Danh sách cột dùng cho nhập/xuất CSV (thứ tự cột trong file)
+  // Danh sách cột dùng cho nhập/xuất CSV (thứ tự cột trong file, sau cột STT)
   const FIELDS = [
     { key: 'soContainer', label: 'Số container' },
-    { key: 'soVanDon', label: 'Số vận đơn' },
-    { key: 'soToKhai', label: 'Số tờ khai' },
-    { key: 'tenDoanhNghiep', label: 'Tên doanh nghiệp' },
+    { key: 'soSeal', label: 'Số Seal' },
     { key: 'ngaySoi', label: 'Ngày lựa chọn soi chiếu' },
     { key: 'diaDiem', label: 'Địa điểm soi chiếu' },
     { key: 'trangThai', label: 'Trạng thái soi chiếu' },
-    { key: 'ketQua', label: 'Kết quả soi chiếu' },
+    { key: 'tenHang', label: 'Tên hàng' },
     { key: 'ghiChu', label: 'Ghi chú' }
   ];
+  const OPTIONAL = ['ghiChu'];
 
   /** Chuẩn hóa chuỗi để tìm kiếm: chữ thường, bỏ dấu tiếng Việt. */
   function normalizeText(s) {
@@ -47,7 +41,7 @@ const Core = (function () {
     return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
 
-  /** Kiểm tra ngày YYYY-MM-DD có thật (vd 2026-02-30 là sai). */
+  /** Kiểm tra ngày có thật (vd 30/02 là sai). */
   function isRealDate(y, m, d) {
     const dt = new Date(Date.UTC(y, m - 1, d));
     return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
@@ -74,50 +68,49 @@ const Core = (function () {
     return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
   }
 
-  /** Làm sạch một bản ghi (cắt khoảng trắng, viết hoa số container...). */
+  /** Nhận tên địa điểm gõ tay (có/không dấu, hoa/thường) → tên chuẩn trong danh sách. */
+  function matchLocation(v) {
+    const n = normalizeText(v).replace(/[\s\-]/g, '');
+    const found = LOCATIONS.find((l) => normalizeText(l).replace(/[\s\-]/g, '') === n);
+    return found || String(v == null ? '' : v).trim();
+  }
+  function matchStatus(v) {
+    const n = normalizeText(v);
+    return STATUSES.find((s) => normalizeText(s) === n) || String(v == null ? '' : v).trim();
+  }
+
+  /** Làm sạch một bản ghi (cắt khoảng trắng, viết hoa số container, seal...). */
   function cleanRecord(raw) {
     const r = raw || {};
     const t = (v) => String(v == null ? '' : v).trim();
     return {
       id: r.id ? String(r.id) : makeId(),
       soContainer: t(r.soContainer).toUpperCase().replace(/[\s\-]/g, ''),
-      soVanDon: t(r.soVanDon).toUpperCase(),
-      soToKhai: t(r.soToKhai).replace(/\s/g, ''),
-      tenDoanhNghiep: t(r.tenDoanhNghiep).replace(/\s+/g, ' '),
+      soSeal: t(r.soSeal).toUpperCase().replace(/\s/g, ''),
       ngaySoi: parseDate(r.ngaySoi) || t(r.ngaySoi),
-      diaDiem: t(r.diaDiem),
-      trangThai: t(r.trangThai),
-      ketQua: t(r.ketQua) || 'Chưa có kết quả',
+      diaDiem: matchLocation(r.diaDiem),
+      trangThai: matchStatus(r.trangThai),
+      tenHang: t(r.tenHang).replace(/\s+/g, ' '),
       ghiChu: t(r.ghiChu)
     };
   }
 
-  /**
-   * Kiểm tra hợp lệ. Trả về { valid, errors: {field: thông báo}, record: bản ghi đã làm sạch }.
-   */
+  /** Kiểm tra hợp lệ. Trả về { valid, errors: {field: thông báo}, record: bản ghi đã làm sạch }. */
   function validateRecord(raw) {
     const rec = cleanRecord(raw);
     const e = {};
     if (!/^[A-Z]{4}\d{7}$/.test(rec.soContainer))
       e.soContainer = 'Số container gồm 4 chữ cái + 7 chữ số (vd: ABCU1234567).';
-    if (!/^[A-Z0-9\-\/]{4,30}$/.test(rec.soVanDon))
-      e.soVanDon = 'Số vận đơn 4–30 ký tự, chỉ gồm chữ, số, "-" hoặc "/".';
-    if (!/^\d{12}$/.test(rec.soToKhai))
-      e.soToKhai = 'Số tờ khai phải gồm đúng 12 chữ số.';
-    if (rec.tenDoanhNghiep.length < 2 || rec.tenDoanhNghiep.length > 200)
-      e.tenDoanhNghiep = 'Tên doanh nghiệp từ 2–200 ký tự.';
+    if (!/^[A-Z0-9\-\/]{4,20}$/.test(rec.soSeal))
+      e.soSeal = 'Số Seal 4–20 ký tự, chỉ gồm chữ, số, "-" hoặc "/".';
     if (!parseDate(rec.ngaySoi))
       e.ngaySoi = 'Ngày không hợp lệ (dạng DD/MM/YYYY hoặc YYYY-MM-DD).';
     if (LOCATIONS.indexOf(rec.diaDiem) < 0)
-      e.diaDiem = 'Địa điểm phải thuộc danh sách cho phép.';
+      e.diaDiem = 'Địa điểm phải là: ' + LOCATIONS.join(', ') + '.';
     if (STATUSES.indexOf(rec.trangThai) < 0)
       e.trangThai = 'Trạng thái phải là: ' + STATUSES.join(', ') + '.';
-    if (RESULTS.indexOf(rec.ketQua) < 0)
-      e.ketQua = 'Kết quả phải là: ' + RESULTS.join(', ') + '.';
-    else if (rec.trangThai !== 'Đã soi' && rec.ketQua !== 'Chưa có kết quả')
-      e.ketQua = 'Chỉ ghi kết quả khi trạng thái là "Đã soi".';
-    else if (rec.trangThai === 'Đã soi' && rec.ketQua === 'Chưa có kết quả')
-      e.ketQua = 'Container "Đã soi" cần có kết quả.';
+    if (rec.tenHang.length < 2 || rec.tenHang.length > 300)
+      e.tenHang = 'Tên hàng từ 2–300 ký tự.';
     if (rec.ghiChu.length > 500) e.ghiChu = 'Ghi chú tối đa 500 ký tự.';
     return { valid: Object.keys(e).length === 0, errors: e, record: rec };
   }
@@ -136,20 +129,19 @@ const Core = (function () {
     return ids;
   }
 
-  /** Tìm bản ghi khác (khác id) có cùng số container. */
+  /** Bản ghi khác (khác id) có cùng số container → cảnh báo, hỏi xác nhận. */
   function findSameContainer(records, rec) {
     return records.filter((r) => r.id !== rec.id && r.soContainer === rec.soContainer);
   }
 
-  /** Trùng hoàn toàn: cùng container và cùng tờ khai. */
+  /** Trùng hoàn toàn: cùng số container VÀ cùng số Seal → chặn không cho lưu. */
   function isExactDuplicate(records, rec) {
-    return records.some((r) => r.id !== rec.id && r.soContainer === rec.soContainer && r.soToKhai === rec.soToKhai);
+    return records.some((r) => r.id !== rec.id && r.soContainer === rec.soContainer && r.soSeal === rec.soSeal);
   }
 
   /**
-   * Lọc dữ liệu.
-   * f = { q, from, to, location, status, dupOnly }
-   * q: tìm trong số container, vận đơn, tờ khai (không phân biệt hoa/thường, dấu).
+   * Lọc dữ liệu. f = { q, from, to, location, status, dupOnly }
+   * q: tìm trong số container, số Seal, tên hàng (không phân biệt hoa/thường, dấu, khoảng trắng).
    */
   function filterRecords(records, f) {
     f = f || {};
@@ -157,7 +149,7 @@ const Core = (function () {
     const dup = f.dupOnly ? findDuplicateIds(records) : null;
     return records.filter((r) => {
       if (q) {
-        const hay = [r.soContainer, r.soVanDon, r.soToKhai].map((v) => normalizeText(v).replace(/\s+/g, ''));
+        const hay = [r.soContainer, r.soSeal, r.tenHang].map((v) => normalizeText(v).replace(/\s+/g, ''));
         if (!hay.some((h) => h.indexOf(q) >= 0)) return false;
       }
       if (f.from && r.ngaySoi < f.from) return false;
@@ -169,8 +161,8 @@ const Core = (function () {
     });
   }
 
-  /** Thống kê tự động. */
-  function computeStats(records) {
+  /** Thống kê tự động. today = 'YYYY-MM-DD' (để đếm container chọn soi hôm nay). */
+  function computeStats(records, today) {
     const count = (list, key) => {
       const o = {};
       list.forEach((v) => { o[v] = 0; });
@@ -181,12 +173,37 @@ const Core = (function () {
     const dupContainers = new Set(records.filter((r) => dup.has(r.id)).map((r) => r.soContainer));
     return {
       total: records.length,
+      today: today ? records.filter((r) => r.ngaySoi === today).length : 0,
       byStatus: count(STATUSES, 'trangThai'),
-      byResult: count(RESULTS, 'ketQua'),
       byLocation: count(LOCATIONS, 'diaDiem'),
       duplicateRecords: dup.size,
-      duplicateContainers: dupContainers.size
+      duplicateContainers: dupContainers.size,
+      incomplete: records.filter((r) => !validateRecord(r).valid).length
     };
+  }
+
+  /**
+   * Chuyển dữ liệu bản V1.0 sang V2.0.
+   * Giữ: số container, ngày, trạng thái, ghi chú. Số vận đơn/tờ khai/doanh nghiệp/kết quả
+   * được ghi vào cuối "Ghi chú" để không mất thông tin. Số Seal, Tên hàng để trống → cần bổ sung.
+   * Địa điểm cũ ("Điểm soi chiếu số 1"...) không còn dùng → để trống, cần chọn lại.
+   */
+  function migrateV1(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map((r) => {
+      r = r || {};
+      const old = [];
+      if (r.soVanDon) old.push('VĐ ' + r.soVanDon);
+      if (r.soToKhai) old.push('TK ' + r.soToKhai);
+      if (r.tenDoanhNghiep) old.push('DN ' + r.tenDoanhNghiep);
+      if (r.ketQua && r.ketQua !== 'Chưa có kết quả') old.push('KQ ' + r.ketQua);
+      const note = [r.ghiChu, old.length ? '[V1: ' + old.join('; ') + ']' : ''].filter(Boolean).join(' ');
+      return cleanRecord({
+        id: r.id, soContainer: r.soContainer, soSeal: '', ngaySoi: r.ngaySoi,
+        diaDiem: LOCATIONS.indexOf(r.diaDiem) >= 0 ? r.diaDiem : '',
+        trangThai: r.trangThai, tenHang: '', ghiChu: note.slice(0, 500)
+      });
+    });
   }
 
   /* ---------- CSV / TSV ---------- */
@@ -226,16 +243,14 @@ const Core = (function () {
 
   /** Ánh xạ tiêu đề cột (tiếng Việt có/không dấu hoặc tên khóa) → khóa dữ liệu. */
   function headerToKey(h) {
-    const n = normalizeText(h).replace(/^'/, '');
+    const n = normalizeText(h).replace(/^'/, '').replace(/\s+/g, ' ');
     const aliases = {
-      soContainer: ['so container', 'container', 'socontainer'],
-      soVanDon: ['so van don', 'van don', 'sovandon', 'bill', 'b/l'],
-      soToKhai: ['so to khai', 'to khai', 'sotokhai'],
-      tenDoanhNghiep: ['ten doanh nghiep', 'doanh nghiep', 'tendoanhnghiep'],
+      soContainer: ['so container', 'container', 'socontainer', 'so cont', 'cont'],
+      soSeal: ['so seal', 'seal', 'soseal', 'so niem phong'],
       ngaySoi: ['ngay lua chon soi chieu', 'ngay soi chieu', 'ngay soi', 'ngay', 'ngaysoi'],
       diaDiem: ['dia diem soi chieu', 'dia diem', 'diadiem'],
       trangThai: ['trang thai soi chieu', 'trang thai', 'trangthai'],
-      ketQua: ['ket qua soi chieu', 'ket qua', 'ketqua'],
+      tenHang: ['ten hang', 'tenhang', 'mat hang', 'hang hoa'],
       ghiChu: ['ghi chu', 'ghichu'],
       stt: ['stt', 'so thu tu', 'so tt']
     };
@@ -246,7 +261,7 @@ const Core = (function () {
   /**
    * Nhập dữ liệu từ văn bản CSV/TSV.
    * Trả về { added: [bản ghi hợp lệ], errors: [{line, messages}], skippedDuplicates: n }
-   * Bản ghi trùng hoàn toàn (container + tờ khai) với dữ liệu hiện có/đã nhập sẽ bị bỏ qua.
+   * Bản ghi trùng hoàn toàn (container + seal) với dữ liệu hiện có/đã nhập sẽ bị bỏ qua.
    */
   function importText(text, existing) {
     const rows = parseDelimited(text);
@@ -256,7 +271,7 @@ const Core = (function () {
       return result;
     }
     const keys = rows[0].map(headerToKey);
-    const missing = FIELDS.filter((f) => f.key !== 'ghiChu' && f.key !== 'ketQua' && keys.indexOf(f.key) < 0);
+    const missing = FIELDS.filter((f) => OPTIONAL.indexOf(f.key) < 0 && keys.indexOf(f.key) < 0);
     if (missing.length) {
       result.errors.push({ line: 1, messages: ['Thiếu cột: ' + missing.map((f) => f.label).join(', ')] });
       return result;
@@ -264,10 +279,11 @@ const Core = (function () {
     const pool = (existing || []).slice();
     for (let i = 1; i < rows.length; i++) {
       const raw = {};
-      keys.forEach((k, j) => { if (k && k !== 'stt') raw[k] = String(rows[i][j] == null ? '' : rows[i][j])
-        .replace(/^="(.*)"$/, '$1')      // ô dạng ="..." do chính ứng dụng xuất ra
-        .replace(/^'(?=[=+\-@])/, ''); }); // bỏ dấu ' chống công thức
-      delete raw.id;
+      keys.forEach((k, j) => {
+        if (k && k !== 'stt') raw[k] = String(rows[i][j] == null ? '' : rows[i][j])
+          .replace(/^="(.*)"$/, '$1')        // ô dạng ="..." do chính ứng dụng xuất ra
+          .replace(/^'(?=[=+\-@])/, '');     // bỏ dấu ' chống công thức
+      });
       const v = validateRecord(raw);
       if (!v.valid) {
         result.errors.push({ line: i + 1, messages: Object.values(v.errors) });
@@ -288,15 +304,23 @@ const Core = (function () {
     return s;
   }
 
+  /** Ô chỉ gồm chữ số (vd Seal "0012345"): ghi dạng ="..." để Excel giữ số 0 đầu. */
+  function excelTextCell(v) {
+    const s = String(v == null ? '' : v);
+    return /^\d+$/.test(s) ? '"=""' + s + '"""' : csvCell(s);
+  }
+
   /** Xuất CSV (UTF-8 có BOM, dấu phẩy, CRLF) – mở được bằng Excel, giữ tiếng Việt. */
   function toCSV(records) {
     const header = ['STT'].concat(FIELDS.map((f) => f.label));
     const lines = [header.map(csvCell).join(',')];
     records.forEach((r, i) => {
-      const cells = [i + 1].concat(FIELDS.map((f) => (f.key === 'ngaySoi' ? formatDateVN(r.ngaySoi) : r[f.key])));
-      // Số tờ khai 12 chữ số: thêm ="..." để Excel không đổi sang dạng 1.2E+11
-      cells[FIELDS.findIndex((f) => f.key === 'soToKhai') + 1] = '="' + r.soToKhai + '"';
-      lines.push(cells.map((c, j) => (j === 3 ? '"' + String(c).replace(/"/g, '""') + '"' : csvCell(c))).join(','));
+      const cells = [String(i + 1)].concat(FIELDS.map((f) => {
+        if (f.key === 'ngaySoi') return csvCell(formatDateVN(r.ngaySoi) || r.ngaySoi);
+        if (f.key === 'soSeal') return excelTextCell(r.soSeal);
+        return csvCell(r[f.key]);
+      }));
+      lines.push(cells.join(','));
     });
     return '﻿' + lines.join('\r\n') + '\r\n';
   }
@@ -307,34 +331,31 @@ const Core = (function () {
   function generateSampleData(n) {
     n = n || 20;
     const prefixes = ['TSTU', 'DEMU', 'MAUU', 'SIMU', 'FAKU'];
-    const companies = [
-      'Công ty TNHH Thương mại Mẫu A',
-      'Công ty Cổ phần Giả lập B',
-      'Công ty TNHH Xuất nhập khẩu Thử nghiệm C',
-      'Công ty Cổ phần Logistics Demo D',
-      'Công ty TNHH Sản xuất Ví dụ E'
+    const goods = [
+      'Linh kiện điện tử (giả lập)',
+      'Vải may mặc các loại',
+      'Máy móc thiết bị công nghiệp',
+      'Đồ gia dụng bằng nhựa',
+      'Hạt nhựa nguyên sinh',
+      'Giày dép thành phẩm',
+      'Phụ tùng ô tô'
     ];
-    const notes = ['', 'Dữ liệu giả lập', 'Hàng điện tử (giả lập)', '', 'Ưu tiên soi trong ngày', ''];
+    const notes = ['', 'Dữ liệu giả lập', '', 'Ưu tiên soi trong ngày', '', ''];
     const list = [];
     for (let i = 0; i < n; i++) {
-      const status = STATUSES[i % 3];
-      let result = 'Chưa có kết quả';
-      if (status === 'Đã soi') result = ['Bình thường', 'Bình thường', 'Nghi vấn', 'Cần kiểm tra thực tế'][(i / 3 | 0) % 4];
       const day = 1 + ((i * 3) % 28);
       list.push({
         id: 'mau' + String(i + 1).padStart(2, '0'),
         soContainer: prefixes[i % 5] + String(1000000 + i * 37421).slice(0, 7),
-        soVanDon: 'DEMO' + String(240000 + i * 13),
-        soToKhai: '1' + String(10000000000 + i * 123457).slice(0, 11),
-        tenDoanhNghiep: companies[i % 5],
+        soSeal: 'SL' + String(500000 + i * 7919),
         ngaySoi: '2026-' + String(10 + (i % 2)).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
-        diaDiem: LOCATIONS[i % 4],
-        trangThai: status,
-        ketQua: result,
+        diaDiem: LOCATIONS[i % 3],
+        trangThai: STATUSES[i % 3],
+        tenHang: goods[i % 7],
         ghiChu: notes[i % 6]
       });
     }
-    // Cố ý tạo 1 cặp trùng số container để minh họa chức năng phát hiện trùng lặp
+    // Cố ý tạo 1 cặp trùng số container (khác Seal) để minh họa chức năng phát hiện trùng lặp
     if (n >= 20) {
       list[19].soContainer = list[4].soContainer;
       list[19].ghiChu = 'Bản ghi mẫu trùng số container (để thử nghiệm)';
@@ -343,9 +364,9 @@ const Core = (function () {
   }
 
   return {
-    STORAGE_KEY, LOCATIONS, STATUSES, RESULTS, FIELDS,
+    STORAGE_KEY, LEGACY_KEY, LOCATIONS, STATUSES, FIELDS,
     normalizeText, makeId, parseDate, formatDateVN, cleanRecord, validateRecord,
-    findDuplicateIds, findSameContainer, isExactDuplicate, filterRecords, computeStats,
+    findDuplicateIds, findSameContainer, isExactDuplicate, filterRecords, computeStats, migrateV1,
     detectDelimiter, parseDelimited, headerToKey, importText, csvCell, toCSV, generateSampleData
   };
 })();
@@ -365,12 +386,12 @@ if (typeof document !== 'undefined') {
       catch (err) { toast('Không lưu được vào bộ nhớ trình duyệt: ' + err.message, 'error'); }
     }
 
-    function loadFromStorage() {
+    function readJSON(key) {
       try {
-        const raw = localStorage.getItem(Core.STORAGE_KEY);
+        const raw = localStorage.getItem(key);
         if (raw === null) return null;
         const arr = JSON.parse(raw);
-        return Array.isArray(arr) ? arr.map(Core.cleanRecord) : null;
+        return Array.isArray(arr) ? arr : null;
       } catch (_) { return null; }
     }
 
@@ -416,9 +437,6 @@ if (typeof document !== 'undefined') {
     function statusClass(s) {
       return { 'Chờ soi': 'st-wait', 'Đang soi': 'st-doing', 'Đã soi': 'st-done' }[s] || '';
     }
-    function resultClass(s) {
-      return { 'Bình thường': 'rs-ok', 'Nghi vấn': 'rs-warn', 'Cần kiểm tra thực tế': 'rs-bad' }[s] || 'rs-none';
-    }
 
     function getFilters() {
       return {
@@ -433,18 +451,17 @@ if (typeof document !== 'undefined') {
 
     /* --- Vẽ thống kê --- */
     function renderStats() {
-      const s = Core.computeStats(records);
+      const s = Core.computeStats(records, todayLocal());
       const card = (label, val, cls, key) =>
         '<div class="stat ' + (cls || '') + '" data-stat="' + key + '"><span class="stat-val">' + val + '</span><span class="stat-label">' + esc(label) + '</span></div>';
       $('#stats').innerHTML =
         card('Tổng số container', s.total, 'primary', 'total') +
+        card('Chọn soi hôm nay', s.today, '', 'today') +
         card('Chờ soi', s.byStatus['Chờ soi'], '', 'wait') +
         card('Đang soi', s.byStatus['Đang soi'], '', 'doing') +
         card('Đã soi', s.byStatus['Đã soi'], '', 'done') +
-        card('Bình thường', s.byResult['Bình thường'], '', 'ok') +
-        card('Nghi vấn', s.byResult['Nghi vấn'], 'warn', 'suspect') +
-        card('Cần kiểm tra thực tế', s.byResult['Cần kiểm tra thực tế'], 'warn', 'check') +
-        card('Bản ghi trùng container', s.duplicateRecords, s.duplicateRecords ? 'danger' : '', 'dup');
+        card('Bản ghi trùng container', s.duplicateRecords, s.duplicateRecords ? 'danger' : '', 'dup') +
+        (s.incomplete ? card('Cần bổ sung thông tin', s.incomplete, 'warn', 'incomplete') : '');
       $('#statsLocation').innerHTML = Core.LOCATIONS.map((l) =>
         '<li><span>' + esc(l) + '</span><b>' + s.byLocation[l] + '</b></li>').join('');
     }
@@ -456,22 +473,21 @@ if (typeof document !== 'undefined') {
       $('#resultCount').textContent = 'Hiển thị ' + list.length + ' / ' + records.length + ' bản ghi';
       const tbody = $('#tbody');
       if (!list.length) {
-        tbody.innerHTML = '<tr class="empty"><td colspan="11">Không có dữ liệu phù hợp.</td></tr>';
+        tbody.innerHTML = '<tr class="empty"><td colspan="9">Không có dữ liệu phù hợp.</td></tr>';
         return;
       }
+      const dash = (v) => (v ? esc(v) : '<span class="missing">— cần bổ sung</span>');
       tbody.innerHTML = list.map((r, i) => {
         const isDup = dup.has(r.id);
         return '<tr data-id="' + esc(r.id) + '"' + (isDup ? ' class="dup"' : '') + '>' +
           '<td data-label="STT">' + (i + 1) + '</td>' +
           '<td data-label="Số container" class="mono strong">' + esc(r.soContainer) +
             (isDup ? ' <span class="badge-dup" title="Số container bị trùng">Trùng</span>' : '') + '</td>' +
-          '<td data-label="Số vận đơn" class="mono">' + esc(r.soVanDon) + '</td>' +
-          '<td data-label="Số tờ khai" class="mono">' + esc(r.soToKhai) + '</td>' +
-          '<td data-label="Doanh nghiệp">' + esc(r.tenDoanhNghiep) + '</td>' +
-          '<td data-label="Ngày soi">' + esc(Core.formatDateVN(r.ngaySoi)) + '</td>' +
-          '<td data-label="Địa điểm">' + esc(r.diaDiem) + '</td>' +
+          '<td data-label="Số Seal" class="mono">' + dash(r.soSeal) + '</td>' +
+          '<td data-label="Ngày soi">' + esc(Core.formatDateVN(r.ngaySoi) || r.ngaySoi) + '</td>' +
+          '<td data-label="Địa điểm">' + dash(r.diaDiem) + '</td>' +
           '<td data-label="Trạng thái"><span class="pill ' + statusClass(r.trangThai) + '">' + esc(r.trangThai) + '</span></td>' +
-          '<td data-label="Kết quả"><span class="pill ' + resultClass(r.ketQua) + '">' + esc(r.ketQua) + '</span></td>' +
+          '<td data-label="Tên hàng">' + dash(r.tenHang) + '</td>' +
           '<td data-label="Ghi chú" class="note">' + esc(r.ghiChu) + '</td>' +
           '<td class="actions"><button type="button" class="btn small" data-act="edit">Sửa</button>' +
           '<button type="button" class="btn small danger" data-act="del">Xóa</button></td>' +
@@ -513,7 +529,7 @@ if (typeof document !== 'undefined') {
       const f = form();
       f.reset();
       clearErrors();
-      const data = rec || { ngaySoi: todayLocal(), trangThai: 'Chờ soi', ketQua: 'Chưa có kết quả', diaDiem: Core.LOCATIONS[0] };
+      const data = rec || { ngaySoi: todayLocal(), trangThai: 'Chờ soi', diaDiem: Core.LOCATIONS[0] };
       Core.FIELDS.forEach((fd) => { if (f.elements[fd.key]) f.elements[fd.key].value = data[fd.key] || ''; });
       openModal('#formModal');
       // Đặt tiêu điểm ngay (không dùng setTimeout: nếu người dùng đã chuyển sang ô khác,
@@ -544,16 +560,17 @@ if (typeof document !== 'undefined') {
       }
       const rec = v.record;
       if (Core.isExactDuplicate(records, rec)) {
-        const e = f.querySelector('.err[data-for="soContainer"]');
-        e.textContent = 'Đã có bản ghi cùng số container và số tờ khai này.';
+        const e = f.querySelector('.err[data-for="soSeal"]');
+        e.textContent = 'Đã có bản ghi cùng số container và số Seal này.';
         f.elements.soContainer.classList.add('invalid');
+        f.elements.soSeal.classList.add('invalid');
         toast('Bản ghi bị trùng hoàn toàn, không thể lưu.', 'error');
         return;
       }
       const same = Core.findSameContainer(records, rec);
       if (same.length) {
         const ok = await confirmBox('Số container ' + rec.soContainer + ' đã có trong ' + same.length +
-          ' bản ghi khác (tờ khai ' + same.map((s) => s.soToKhai).join(', ') + '). Vẫn lưu?', 'Vẫn lưu');
+          ' bản ghi khác (Seal ' + same.map((s) => s.soSeal || '?').join(', ') + '). Vẫn lưu?', 'Vẫn lưu');
         if (!ok) return;
       }
       if (editingId) {
@@ -572,7 +589,8 @@ if (typeof document !== 'undefined') {
     async function deleteRecord(id) {
       const r = records.find((x) => x.id === id);
       if (!r) return;
-      const ok = await confirmBox('Bạn có chắc muốn xóa container ' + r.soContainer + ' (tờ khai ' + r.soToKhai + ')? Thao tác không thể hoàn tác.', 'Xóa');
+      const ok = await confirmBox('Bạn có chắc muốn xóa container ' + r.soContainer +
+        (r.soSeal ? ' (Seal ' + r.soSeal + ')' : '') + '? Thao tác không thể hoàn tác.', 'Xóa');
       if (!ok) return;
       records = records.filter((x) => x.id !== id);
       save();
@@ -581,9 +599,12 @@ if (typeof document !== 'undefined') {
     }
 
     /* --- Nhập CSV/TSV --- */
-    function runImport(text) {
+    async function runImport(text) {
       const res = Core.importText(text, records);
       if (res.added.length) {
+        const ok = await confirmBox('Thêm ' + res.added.length + ' bản ghi hợp lệ vào danh sách? (Bỏ qua ' +
+          res.skippedDuplicates + ' dòng trùng, ' + res.errors.length + ' dòng lỗi.)', 'Nhập');
+        if (!ok) return;
         records = records.concat(res.added);
         save();
         renderAll();
@@ -618,13 +639,17 @@ if (typeof document !== 'undefined') {
       fillSelect($('#fLocation'), Core.LOCATIONS, 'Tất cả địa điểm');
       fillSelect($('#fStatus'), Core.STATUSES, 'Tất cả trạng thái');
       const f = form();
-      fillSelect(f.elements.diaDiem, Core.LOCATIONS);
+      fillSelect(f.elements.diaDiem, Core.LOCATIONS, '-- Chọn địa điểm --');
       fillSelect(f.elements.trangThai, Core.STATUSES);
-      fillSelect(f.elements.ketQua, Core.RESULTS);
 
-      const stored = loadFromStorage();
-      if (stored) records = stored;
-      else { records = await loadSample(); save(); }
+      const stored = readJSON(Core.STORAGE_KEY);
+      const legacy = stored ? null : readJSON(Core.LEGACY_KEY);
+      if (stored) records = stored.map(Core.cleanRecord);
+      else if (legacy && legacy.length) {
+        records = Core.migrateV1(legacy);
+        save();
+        toast('Đã chuyển ' + records.length + ' bản ghi từ V1.0. Hãy bổ sung Số Seal, Tên hàng, Địa điểm.', 'ok');
+      } else { records = await loadSample(); save(); }
       renderAll();
 
       // Bộ lọc: chỉ vẽ lại khi giá trị lọc thực sự thay đổi.
@@ -644,12 +669,6 @@ if (typeof document !== 'undefined') {
         $('#q').value = ''; $('#fFrom').value = ''; $('#fTo').value = '';
         $('#fLocation').value = ''; $('#fStatus').value = ''; $('#fDup').checked = false;
         onFilter();
-      });
-
-      // Trạng thái chưa "Đã soi" → tự đặt kết quả "Chưa có kết quả"
-      f.elements.trangThai.addEventListener('change', () => {
-        if (f.elements.trangThai.value !== 'Đã soi') f.elements.ketQua.value = 'Chưa có kết quả';
-        else if (f.elements.ketQua.value === 'Chưa có kết quả') f.elements.ketQua.value = 'Bình thường';
       });
 
       $('#btnAdd').addEventListener('click', () => openForm(null));
@@ -683,9 +702,8 @@ if (typeof document !== 'undefined') {
         runImport(text);
       });
       $('#btnTemplate').addEventListener('click', () => {
-        $('#importText').value = Core.FIELDS.map((f) => f.label).join('\t') + '\n' +
-          ['TSTU7654321', 'DEMO999001', '109876543210', 'Công ty TNHH Mẫu Nhập', '15/11/2026',
-            Core.LOCATIONS[0], 'Chờ soi', 'Chưa có kết quả', 'Dòng mẫu'].join('\t');
+        $('#importText').value = Core.FIELDS.map((fd) => fd.label).join('\t') + '\n' +
+          ['TSTU7654321', 'SL999001', '15/11/2026', Core.LOCATIONS[0], 'Chờ soi', 'Hàng mẫu nhập thử', 'Dòng mẫu'].join('\t');
       });
 
       $('#btnExport').addEventListener('click', exportCSV);

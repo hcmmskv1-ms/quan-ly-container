@@ -1,12 +1,18 @@
 # CLAUDE.md – Hướng dẫn cho trợ lý AI
 
 ## Dự án
-Ứng dụng web "Quản lý Container Soi chiếu" V1.0 – dự án học Vibe Coding. Người dùng là người mới học, làm việc chủ yếu trên iPhone.
+Ứng dụng web "Tra cứu Container Soi chiếu" V2.0 – dự án học Vibe Coding. Người dùng là người mới học, làm việc chủ yếu trên iPhone.
 **Luôn giải thích bằng tiếng Việt, dễ hiểu.**
 
 ## Công nghệ – bắt buộc
 - HTML, CSS, JavaScript thuần. Không framework, không thư viện CDN, không bước build.
-- Lưu trữ: `localStorage` (khóa `qlcs_v1_records`). Chưa dùng cơ sở dữ liệu trực tuyến, không dùng API trả phí.
+- Lưu trữ: `localStorage` (khóa `qlcs_v2_records`; khóa cũ `qlcs_v1_records` chỉ đọc để chuyển dữ liệu qua `Core.migrateV1`). Chưa dùng cơ sở dữ liệu trực tuyến, không dùng API trả phí.
+
+## Dữ liệu (V2.0)
+- Cột: STT, Số container, Số Seal, Ngày lựa chọn soi chiếu, Địa điểm soi chiếu, Trạng thái soi chiếu, Tên hàng, Ghi chú (`Core.FIELDS`).
+- Địa điểm: Cảng Cát Lái, ĐKTT Giang Nam, Cảng SP-ITC. Trạng thái: Chờ soi, Đang soi, Đã soi.
+- Trùng số container → cảnh báo + hỏi xác nhận. Trùng container **và** Seal → chặn.
+- Mọi thao tác thay đổi lớn (xóa, nhập, khôi phục, lưu bản ghi trùng) phải qua hộp xác nhận `confirmBox`.
 
 ## Cấu trúc mã
 - `app.js` gồm 2 phần:
@@ -20,7 +26,7 @@
 ## Kiểm thử – chạy trước khi commit
 ```bash
 node --test tests/unit.test.js
-node tests/e2e.test.js        # cần Playwright + Chromium
+node tests/e2e.test.js        # cần Playwright + Chromium (hoặc đặt CHROMIUM_PATH)
 ```
 Chỉ báo cáo chức năng đã kiểm thử đạt.
 

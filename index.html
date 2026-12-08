@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#0b2e59">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Container soi chiếu">
-  <title>Quản lý Container Soi chiếu V1.0</title>
+  <title>Tra cứu Container Soi chiếu V2.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="app-header">
     <div class="wrap">
-      <h1>QUẢN LÝ CONTAINER SOI CHIẾU</h1>
-      <p class="sub">Phiên bản V1.0 · Dữ liệu giả lập · Lưu trên trình duyệt</p>
+      <h1>TRA CỨU CONTAINER SOI CHIẾU</h1>
+      <p class="sub">Phiên bản V2.0 · Dữ liệu giả lập · Lưu trên trình duyệt</p>
     </div>
   </header>
 
@@ -40,8 +40,8 @@
     <section class="panel" aria-labelledby="hFilter">
       <h2 id="hFilter">Tra cứu &amp; lọc</h2>
       <div class="filters">
-        <label class="f-search">Tìm số container / vận đơn / tờ khai
-          <input type="search" id="q" placeholder="Nhập để tìm (không phân biệt hoa/thường)" autocomplete="off" autocapitalize="characters">
+        <label class="f-search">Tìm số container / số Seal / tên hàng
+          <input type="search" id="q" placeholder="Nhập để tìm (không phân biệt hoa/thường, dấu)" autocomplete="off" autocapitalize="off" spellcheck="false">
         </label>
         <label>Từ ngày <input type="date" id="fFrom"></label>
         <label>Đến ngày <input type="date" id="fTo"></label>
@@ -59,9 +59,9 @@
         <table class="data">
           <thead>
             <tr>
-              <th>STT</th><th>Số container</th><th>Số vận đơn</th><th>Số tờ khai</th>
-              <th>Tên doanh nghiệp</th><th>Ngày soi</th><th>Địa điểm</th>
-              <th>Trạng thái</th><th>Kết quả</th><th>Ghi chú</th><th>Thao tác</th>
+              <th>STT</th><th>Số container</th><th>Số Seal</th><th>Ngày soi</th>
+              <th>Địa điểm</th><th>Trạng thái</th><th>Tên hàng</th>
+              <th>Ghi chú</th><th>Thao tác</th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -83,17 +83,9 @@
           <input name="soContainer" maxlength="15" placeholder="ABCU1234567" autocapitalize="characters" autocomplete="off">
           <span class="err" data-for="soContainer"></span>
         </label>
-        <label>Số vận đơn *
-          <input name="soVanDon" maxlength="30" placeholder="DEMO240001" autocapitalize="characters" autocomplete="off">
-          <span class="err" data-for="soVanDon"></span>
-        </label>
-        <label>Số tờ khai * (12 số)
-          <input name="soToKhai" maxlength="14" inputmode="numeric" placeholder="100000000001" autocomplete="off">
-          <span class="err" data-for="soToKhai"></span>
-        </label>
-        <label>Tên doanh nghiệp *
-          <input name="tenDoanhNghiep" maxlength="200" autocomplete="off">
-          <span class="err" data-for="tenDoanhNghiep"></span>
+        <label>Số Seal *
+          <input name="soSeal" maxlength="20" placeholder="SL500000" autocapitalize="characters" autocomplete="off">
+          <span class="err" data-for="soSeal"></span>
         </label>
         <label>Ngày lựa chọn soi chiếu *
           <input name="ngaySoi" type="date">
@@ -107,9 +99,9 @@
           <select name="trangThai"></select>
           <span class="err" data-for="trangThai"></span>
         </label>
-        <label>Kết quả soi chiếu *
-          <select name="ketQua"></select>
-          <span class="err" data-for="ketQua"></span>
+        <label class="full">Tên hàng *
+          <input name="tenHang" maxlength="300" placeholder="Mô tả hàng hóa" autocomplete="off">
+          <span class="err" data-for="tenHang"></span>
         </label>
         <label class="full">Ghi chú
           <textarea name="ghiChu" rows="2" maxlength="500"></textarea>
@@ -128,7 +120,7 @@
     <div class="modal-box">
       <h2 id="importTitle">Nhập dữ liệu CSV / TSV</h2>
       <p class="muted">Chọn tệp .csv / .tsv / .txt (UTF-8) hoặc dán nội dung copy từ Excel. Dòng đầu là tiêu đề cột.
-        Cột bắt buộc: Số container, Số vận đơn, Số tờ khai, Tên doanh nghiệp, Ngày lựa chọn soi chiếu, Địa điểm soi chiếu, Trạng thái soi chiếu.</p>
+        Cột bắt buộc: Số container, Số Seal, Ngày lựa chọn soi chiếu, Địa điểm soi chiếu, Trạng thái soi chiếu, Tên hàng. Cột Ghi chú có thể bỏ trống.</p>
       <input type="file" id="importFile" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain">
       <textarea id="importText" rows="7" placeholder="Dán dữ liệu vào đây..."></textarea>
       <div id="importResult" aria-live="polite"></div>
