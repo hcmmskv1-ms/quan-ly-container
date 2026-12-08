@@ -13,20 +13,21 @@ Viết bằng **HTML + CSS + JavaScript thuần**, không cần máy chủ cơ s
 | 2 | Số container | ✅ | 4 chữ cái + 7 chữ số (vd `ABCU1234567`), tự viết hoa, bỏ khoảng trắng |
 | 3 | Số Seal | ✅ | 4–20 ký tự gồm chữ, số, `-`, `/`; tự viết hoa |
 | 4 | Ngày lựa chọn soi chiếu | ✅ | `DD/MM/YYYY` hoặc `YYYY-MM-DD`, phải là ngày có thật |
-| 5 | Địa điểm soi chiếu | ✅ | Cảng Cát Lái · ĐKTT Giang Nam · Cảng SP-ITC (gõ không dấu cũng nhận) |
-| 6 | Trạng thái soi chiếu | ✅ | Chờ soi · Đang soi · Đã soi |
-| 7 | Tên hàng | ✅ | 2–300 ký tự |
-| 8 | Ghi chú | – | Tối đa 500 ký tự |
+| 5 | Đơn vị lựa chọn | – | Gõ tự do, tối đa 100 ký tự; tự gợi ý các đơn vị đã nhập |
+| 6 | Địa điểm soi chiếu | ✅ | Cảng Cát Lái · ĐKTT Giang Nam · Cảng SP-ITC (gõ không dấu cũng nhận) |
+| 7 | Trạng thái soi chiếu | ✅ | Chờ soi · Đang soi · Đã soi |
+| 8 | Tên hàng | ✅ | 2–300 ký tự |
+| 9 | Ghi chú | – | Tối đa 500 ký tự |
 
 ## Chức năng
 
 | Chức năng | Mô tả |
 |---|---|
 | Tra cứu | Tìm theo số container, số Seal, tên hàng – không phân biệt chữ hoa/thường, có dấu/không dấu |
-| Lọc | Theo khoảng ngày, địa điểm, trạng thái; chỉ hiện bản ghi trùng |
+| Lọc | Theo khoảng ngày, đơn vị lựa chọn, địa điểm, trạng thái; chỉ hiện bản ghi trùng |
 | Thêm / Sửa / Xóa | Form có kiểm tra dữ liệu, báo lỗi từng ô |
 | Phát hiện trùng lặp | Trùng số container → tô đỏ, nhãn "Trùng", hỏi xác nhận khi lưu. Trùng cả container **và** Seal → chặn không cho lưu |
-| Thống kê tự động | Tổng số, chọn soi hôm nay, theo trạng thái, theo địa điểm, số bản ghi trùng, số bản ghi cần bổ sung |
+| Thống kê tự động | Tổng số, chọn soi hôm nay, theo trạng thái, theo địa điểm, theo đơn vị lựa chọn, số bản ghi trùng, số bản ghi cần bổ sung |
 | Nhập CSV / TSV | Chọn tệp hoặc dán nội dung copy từ Excel; tự nhận dấu phân cách (Tab, `,`, `;`); cột có thể đảo thứ tự; báo lỗi từng dòng; bỏ qua dòng trùng |
 | Xuất CSV | UTF-8 có BOM để Excel hiển thị đúng tiếng Việt; Seal toàn số giữ số 0 đầu; xuất theo bộ lọc đang chọn |
 | Xác nhận | Hỏi lại trước khi: xóa, lưu container trùng, nhập dữ liệu, khôi phục dữ liệu mẫu |
@@ -56,11 +57,11 @@ python3 -m http.server 8000
 Dòng đầu là tiêu đề cột (có dấu hoặc không dấu, thứ tự tùy ý):
 
 ```
-Số container	Số Seal	Ngày lựa chọn soi chiếu	Địa điểm soi chiếu	Trạng thái soi chiếu	Tên hàng	Ghi chú
-TSTU7654321	SL999001	15/11/2026	Cảng Cát Lái	Chờ soi	Hàng mẫu nhập thử	Dòng mẫu
+Số container	Số Seal	Ngày lựa chọn soi chiếu	Đơn vị lựa chọn	Địa điểm soi chiếu	Trạng thái soi chiếu	Tên hàng	Ghi chú
+TSTU7654321	SL999001	15/11/2026	Phòng Quản lý rủi ro	Cảng Cát Lái	Chờ soi	Hàng mẫu nhập thử	Dòng mẫu
 ```
 
-Cột "Ghi chú" có thể bỏ trống. Tệp do chính ứng dụng xuất ra có thể nhập lại.
+Cột "Đơn vị lựa chọn" và "Ghi chú" có thể bỏ trống (tệp cũ không có cột đơn vị vẫn nhập được). Tệp do chính ứng dụng xuất ra có thể nhập lại.
 
 ## Cấu trúc thư mục
 

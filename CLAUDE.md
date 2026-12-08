@@ -9,7 +9,7 @@
 - Lưu trữ: `localStorage` (khóa `qlcs_v2_records`; khóa cũ `qlcs_v1_records` chỉ đọc để chuyển dữ liệu qua `Core.migrateV1`). Chưa dùng cơ sở dữ liệu trực tuyến, không dùng API trả phí.
 
 ## Dữ liệu (V2.0)
-- Cột: STT, Số container, Số Seal, Ngày lựa chọn soi chiếu, Địa điểm soi chiếu, Trạng thái soi chiếu, Tên hàng, Ghi chú (`Core.FIELDS`).
+- Cột: STT, Số container, Số Seal, Ngày lựa chọn soi chiếu, Đơn vị lựa chọn (không bắt buộc, gõ tự do + gợi ý `Core.listUnits`), Địa điểm soi chiếu, Trạng thái soi chiếu, Tên hàng, Ghi chú (`Core.FIELDS`).
 - Địa điểm: Cảng Cát Lái, ĐKTT Giang Nam, Cảng SP-ITC. Trạng thái: Chờ soi, Đang soi, Đã soi.
 - Trùng số container → cảnh báo + hỏi xác nhận. Trùng container **và** Seal → chặn.
 - Mọi thao tác thay đổi lớn (xóa, nhập, khôi phục, lưu bản ghi trùng) phải qua hộp xác nhận `confirmBox`.

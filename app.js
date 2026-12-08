@@ -19,12 +19,14 @@ const Core = (function () {
     { key: 'soContainer', label: 'Số container' },
     { key: 'soSeal', label: 'Số Seal' },
     { key: 'ngaySoi', label: 'Ngày lựa chọn soi chiếu' },
+    { key: 'donViLuaChon', label: 'Đơn vị lựa chọn' },
     { key: 'diaDiem', label: 'Địa điểm soi chiếu' },
     { key: 'trangThai', label: 'Trạng thái soi chiếu' },
     { key: 'tenHang', label: 'Tên hàng' },
     { key: 'ghiChu', label: 'Ghi chú' }
   ];
-  const OPTIONAL = ['ghiChu'];
+  const OPTIONAL = ['donViLuaChon', 'ghiChu'];
+  const NO_UNIT = '(Chưa ghi đơn vị)';
 
   /** Chuẩn hóa chuỗi để tìm kiếm: chữ thường, bỏ dấu tiếng Việt. */
   function normalizeText(s) {
@@ -88,6 +90,7 @@ const Core = (function () {
       soContainer: t(r.soContainer).toUpperCase().replace(/[\s\-]/g, ''),
       soSeal: t(r.soSeal).toUpperCase().replace(/\s/g, ''),
       ngaySoi: parseDate(r.ngaySoi) || t(r.ngaySoi),
+      donViLuaChon: t(r.donViLuaChon).replace(/\s+/g, ' '),
       diaDiem: matchLocation(r.diaDiem),
       trangThai: matchStatus(r.trangThai),
       tenHang: t(r.tenHang).replace(/\s+/g, ' '),
@@ -111,6 +114,8 @@ const Core = (function () {
       e.trangThai = 'Trạng thái phải là: ' + STATUSES.join(', ') + '.';
     if (rec.tenHang.length < 2 || rec.tenHang.length > 300)
       e.tenHang = 'Tên hàng từ 2–300 ký tự.';
+    if (rec.donViLuaChon.length > 100)
+      e.donViLuaChon = 'Đơn vị lựa chọn tối đa 100 ký tự.';
     if (rec.ghiChu.length > 500) e.ghiChu = 'Ghi chú tối đa 500 ký tự.';
     return { valid: Object.keys(e).length === 0, errors: e, record: rec };
   }
@@ -140,13 +145,15 @@ const Core = (function () {
   }
 
   /**
-   * Lọc dữ liệu. f = { q, from, to, location, status, dupOnly }
+   * Lọc dữ liệu. f = { q, from, to, unit, location, status, dupOnly }
+   * unit: tên đơn vị lựa chọn (không phân biệt hoa/thường, dấu); NO_UNIT = bản ghi chưa ghi đơn vị.
    * q: tìm trong số container, số Seal, tên hàng (không phân biệt hoa/thường, dấu, khoảng trắng).
    */
   function filterRecords(records, f) {
     f = f || {};
     const q = normalizeText(f.q).replace(/\s+/g, '');
     const dup = f.dupOnly ? findDuplicateIds(records) : null;
+    const unit = f.unit === NO_UNIT ? NO_UNIT : normalizeText(f.unit);
     return records.filter((r) => {
       if (q) {
         const hay = [r.soContainer, r.soSeal, r.tenHang].map((v) => normalizeText(v).replace(/\s+/g, ''));
@@ -154,11 +161,28 @@ const Core = (function () {
       }
       if (f.from && r.ngaySoi < f.from) return false;
       if (f.to && r.ngaySoi > f.to) return false;
+      if (unit === NO_UNIT && r.donViLuaChon) return false;
+      if (unit && unit !== NO_UNIT && normalizeText(r.donViLuaChon) !== unit) return false;
       if (f.location && r.diaDiem !== f.location) return false;
       if (f.status && r.trangThai !== f.status) return false;
       if (dup && !dup.has(r.id)) return false;
       return true;
     });
+  }
+
+  /** Danh sách đơn vị lựa chọn đã dùng (không trùng, không phân biệt hoa/thường, xếp A→Z). */
+  function listUnits(records) {
+    // Mỗi đơn vị (bỏ qua hoa/thường, dấu) lấy cách viết xuất hiện nhiều nhất làm tên hiển thị.
+    const groups = {};
+    (records || []).forEach((r) => {
+      const v = String(r.donViLuaChon || '').trim();
+      if (!v) return;
+      const g = groups[normalizeText(v)] = groups[normalizeText(v)] || {};
+      g[v] = (g[v] || 0) + 1;
+    });
+    return Object.values(groups)
+      .map((g) => Object.keys(g).reduce((best, v) => (g[v] > g[best] ? v : best)))
+      .sort((x, y) => x.localeCompare(y, 'vi'));
   }
 
   /** Thống kê tự động. today = 'YYYY-MM-DD' (để đếm container chọn soi hôm nay). */
@@ -176,6 +200,17 @@ const Core = (function () {
       today: today ? records.filter((r) => r.ngaySoi === today).length : 0,
       byStatus: count(STATUSES, 'trangThai'),
       byLocation: count(LOCATIONS, 'diaDiem'),
+      byUnit: (function () {
+        const o = {};
+        listUnits(records).forEach((u) => { o[u] = 0; });
+        const keyOf = {};
+        Object.keys(o).forEach((u) => { keyOf[normalizeText(u)] = u; });
+        records.forEach((r) => {
+          const k = r.donViLuaChon ? keyOf[normalizeText(r.donViLuaChon)] : NO_UNIT;
+          o[k] = (o[k] || 0) + 1;
+        });
+        return o;
+      })(),
       duplicateRecords: dup.size,
       duplicateContainers: dupContainers.size,
       incomplete: records.filter((r) => !validateRecord(r).valid).length
@@ -199,7 +234,7 @@ const Core = (function () {
       if (r.ketQua && r.ketQua !== 'Chưa có kết quả') old.push('KQ ' + r.ketQua);
       const note = [r.ghiChu, old.length ? '[V1: ' + old.join('; ') + ']' : ''].filter(Boolean).join(' ');
       return cleanRecord({
-        id: r.id, soContainer: r.soContainer, soSeal: '', ngaySoi: r.ngaySoi,
+        id: r.id, soContainer: r.soContainer, soSeal: '', ngaySoi: r.ngaySoi, donViLuaChon: '',
         diaDiem: LOCATIONS.indexOf(r.diaDiem) >= 0 ? r.diaDiem : '',
         trangThai: r.trangThai, tenHang: '', ghiChu: note.slice(0, 500)
       });
@@ -247,6 +282,7 @@ const Core = (function () {
     const aliases = {
       soContainer: ['so container', 'container', 'socontainer', 'so cont', 'cont'],
       soSeal: ['so seal', 'seal', 'soseal', 'so niem phong'],
+      donViLuaChon: ['don vi lua chon', 'don vi lua chon soi chieu', 'don vi', 'donviluachon', 'dv lua chon'],
       ngaySoi: ['ngay lua chon soi chieu', 'ngay soi chieu', 'ngay soi', 'ngay', 'ngaysoi'],
       diaDiem: ['dia diem soi chieu', 'dia diem', 'diadiem'],
       trangThai: ['trang thai soi chieu', 'trang thai', 'trangthai'],
@@ -322,7 +358,7 @@ const Core = (function () {
       }));
       lines.push(cells.join(','));
     });
-    return '﻿' + lines.join('\r\n') + '\r\n';
+    return '\ufeff' + lines.join('\r\n') + '\r\n';
   }
 
   /* ---------- Dữ liệu giả lập ---------- */
@@ -341,6 +377,7 @@ const Core = (function () {
       'Phụ tùng ô tô'
     ];
     const notes = ['', 'Dữ liệu giả lập', '', 'Ưu tiên soi trong ngày', '', ''];
+    const units = ['Phòng Quản lý rủi ro', 'Đội Kiểm soát', 'Bộ phận Giám sát', 'Phòng Quản lý rủi ro'];
     const list = [];
     for (let i = 0; i < n; i++) {
       const day = 1 + ((i * 3) % 28);
@@ -349,6 +386,7 @@ const Core = (function () {
         soContainer: prefixes[i % 5] + String(1000000 + i * 37421).slice(0, 7),
         soSeal: 'SL' + String(500000 + i * 7919),
         ngaySoi: '2026-' + String(10 + (i % 2)).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
+        donViLuaChon: units[i % 4],
         diaDiem: LOCATIONS[i % 3],
         trangThai: STATUSES[i % 3],
         tenHang: goods[i % 7],
@@ -364,7 +402,7 @@ const Core = (function () {
   }
 
   return {
-    STORAGE_KEY, LEGACY_KEY, LOCATIONS, STATUSES, FIELDS,
+    STORAGE_KEY, LEGACY_KEY, LOCATIONS, STATUSES, FIELDS, NO_UNIT, listUnits,
     normalizeText, makeId, parseDate, formatDateVN, cleanRecord, validateRecord,
     findDuplicateIds, findSameContainer, isExactDuplicate, filterRecords, computeStats, migrateV1,
     detectDelimiter, parseDelimited, headerToKey, importText, csvCell, toCSV, generateSampleData
@@ -443,6 +481,7 @@ if (typeof document !== 'undefined') {
         q: $('#q').value,
         from: $('#fFrom').value,
         to: $('#fTo').value,
+        unit: $('#fUnit').value,
         location: $('#fLocation').value,
         status: $('#fStatus').value,
         dupOnly: $('#fDup').checked
@@ -464,6 +503,9 @@ if (typeof document !== 'undefined') {
         (s.incomplete ? card('Cần bổ sung thông tin', s.incomplete, 'warn', 'incomplete') : '');
       $('#statsLocation').innerHTML = Core.LOCATIONS.map((l) =>
         '<li><span>' + esc(l) + '</span><b>' + s.byLocation[l] + '</b></li>').join('');
+      $('#statsUnit').innerHTML = Object.keys(s.byUnit).map((u) =>
+        '<li><span>' + esc(u) + '</span><b>' + s.byUnit[u] + '</b></li>').join('') ||
+        '<li><span>Chưa có dữ liệu</span><b>0</b></li>';
     }
 
     /* --- Vẽ bảng --- */
@@ -473,7 +515,7 @@ if (typeof document !== 'undefined') {
       $('#resultCount').textContent = 'Hiển thị ' + list.length + ' / ' + records.length + ' bản ghi';
       const tbody = $('#tbody');
       if (!list.length) {
-        tbody.innerHTML = '<tr class="empty"><td colspan="9">Không có dữ liệu phù hợp.</td></tr>';
+        tbody.innerHTML = '<tr class="empty"><td colspan="10">Không có dữ liệu phù hợp.</td></tr>';
         return;
       }
       const dash = (v) => (v ? esc(v) : '<span class="missing">— cần bổ sung</span>');
@@ -485,6 +527,7 @@ if (typeof document !== 'undefined') {
             (isDup ? ' <span class="badge-dup" title="Số container bị trùng">Trùng</span>' : '') + '</td>' +
           '<td data-label="Số Seal" class="mono">' + dash(r.soSeal) + '</td>' +
           '<td data-label="Ngày soi">' + esc(Core.formatDateVN(r.ngaySoi) || r.ngaySoi) + '</td>' +
+          '<td data-label="Đơn vị lựa chọn">' + esc(r.donViLuaChon) + '</td>' +
           '<td data-label="Địa điểm">' + dash(r.diaDiem) + '</td>' +
           '<td data-label="Trạng thái"><span class="pill ' + statusClass(r.trangThai) + '">' + esc(r.trangThai) + '</span></td>' +
           '<td data-label="Tên hàng">' + dash(r.tenHang) + '</td>' +
@@ -495,7 +538,18 @@ if (typeof document !== 'undefined') {
       }).join('');
     }
 
-    function renderAll() { renderStats(); renderTable(); }
+    /** Cập nhật danh sách đơn vị cho bộ lọc và gợi ý khi gõ (giữ lựa chọn đang chọn). */
+    function renderUnits() {
+      const units = Core.listUnits(records);
+      const sel = $('#fUnit');
+      const cur = sel.value;
+      fillSelect(sel, units.concat(records.some((r) => !r.donViLuaChon) ? [Core.NO_UNIT] : []), 'Tất cả đơn vị');
+      sel.value = cur;
+      if (sel.value !== cur) sel.value = '';
+      $('#dlDonVi').innerHTML = units.map((u) => '<option value="' + esc(u) + '"></option>').join('');
+    }
+
+    function renderAll() { renderUnits(); renderStats(); renderTable(); }
 
     /* --- Hộp thoại chung --- */
     function openModal(id) { $(id).hidden = false; document.body.classList.add('modal-open'); }
@@ -661,12 +715,12 @@ if (typeof document !== 'undefined') {
         lastFilter = cur;
         renderTable();
       };
-      ['#q', '#fFrom', '#fTo', '#fLocation', '#fStatus', '#fDup'].forEach((s) => {
+      ['#q', '#fFrom', '#fTo', '#fUnit', '#fLocation', '#fStatus', '#fDup'].forEach((s) => {
         $(s).addEventListener('input', onFilter);
         $(s).addEventListener('change', onFilter);
       });
       $('#btnClearFilter').addEventListener('click', () => {
-        $('#q').value = ''; $('#fFrom').value = ''; $('#fTo').value = '';
+        $('#q').value = ''; $('#fFrom').value = ''; $('#fTo').value = ''; $('#fUnit').value = '';
         $('#fLocation').value = ''; $('#fStatus').value = ''; $('#fDup').checked = false;
         onFilter();
       });
@@ -703,7 +757,7 @@ if (typeof document !== 'undefined') {
       });
       $('#btnTemplate').addEventListener('click', () => {
         $('#importText').value = Core.FIELDS.map((fd) => fd.label).join('\t') + '\n' +
-          ['TSTU7654321', 'SL999001', '15/11/2026', Core.LOCATIONS[0], 'Chờ soi', 'Hàng mẫu nhập thử', 'Dòng mẫu'].join('\t');
+          ['TSTU7654321', 'SL999001', '15/11/2026', 'Phòng Quản lý rủi ro', Core.LOCATIONS[0], 'Chờ soi', 'Hàng mẫu nhập thử', 'Dòng mẫu'].join('\t');
       });
 
       $('#btnExport').addEventListener('click', exportCSV);
